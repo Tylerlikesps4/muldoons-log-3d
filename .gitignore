@@ -1,0 +1,11 @@
+# Android build artifacts & local SDK/signing files
+android/build/
+android/libs/
+android/*.jks
+android/*.keystore
+dist/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log

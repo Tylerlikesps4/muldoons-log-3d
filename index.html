@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b120d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <title>MULDOON'S LOG: VOL. 1 — Isla Nublar 1991 (3D VHS Horror)</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- AUTHENTIC 1991 INGEN CAMCORDER HUD -->
+  <div id="hud" class="hidden">
+    <!-- Top Row: REC, Compass Strip, Tape Metadata -->
+    <div class="hud-top">
+      <div class="cam-left">
+        <div class="rec-row">
+          <span class="rec-dot"></span>
+          <span class="rec-label">REC</span>
+          <span id="nv-badge" class="nv-badge hidden">IR NIGHTSHOT</span>
+        </div>
+        <div class="cam-meta">INGEN SEC-04 // CAM #07</div>
+        <div class="cam-meta" id="objective-banner">OBJ: REBOOT JUNCTIONS (0/3)</div>
+      </div>
+
+      <!-- Tactical Compass Strip for Jungle Landmarks -->
+      <div class="compass-wrap">
+        <div class="compass-box">
+          <div id="compass-strip" class="compass-strip"></div>
+          <div class="compass-center-tick">▼</div>
+        </div>
+        <div id="compass-hint" class="compass-hint">SECTOR 4 — RAPTOR QUARANTINE</div>
+      </div>
+
+      <div class="cam-right">
+        <div class="vhs-play">PLAY ► SP</div>
+        <div id="timecode" class="timecode">23:41:00:00</div>
+        <div class="date-stamp">SEP 14 1991</div>
+        <div class="battery-row">
+          <span>BATT</span>
+          <div class="bar-track"><div id="battery-fill" class="bar-fill"></div></div>
+          <span id="battery-pct">100%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Crosshair & Interaction Progress -->
+    <div class="center-reticle">
+      <div id="crosshair" class="crosshair"></div>
+      <div id="interact-prompt" class="interact-prompt hidden"></div>
+      <div id="progress-wrap" class="progress-wrap hidden">
+        <div class="progress-label" id="progress-label">REBOOTING BREAKER...</div>
+        <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
+      </div>
+    </div>
+
+    <!-- Radio Subtitles (Ray Arnold / Muldoon / Robbie) -->
+    <div id="radio-box" class="radio-box hidden">
+      <div id="radio-speaker" class="radio-speaker">RAY ARNOLD [CONTROL]</div>
+      <div id="radio-text" class="radio-text"></div>
+    </div>
+
+    <!-- Bottom Row: Health/Stamina, Logs Found, SPAS-12 Ammo -->
+    <div class="hud-bottom">
+      <div class="vitals-panel">
+        <div class="vital-row">
+          <span>VITALS</span>
+          <div class="bar-track wide"><div id="health-fill" class="bar-fill health"></div></div>
+          <span id="health-pct">100%</span>
+        </div>
+        <div class="vital-row">
+          <span>STAMINA</span>
+          <div class="bar-track wide"><div id="stamina-fill" class="bar-fill stamina"></div></div>
+          <span id="stance-tag">STAND</span>
+        </div>
+        <div class="logs-row">
+          <span>VHS LOGS: <strong id="logs-count">0/4</strong></span>
+          <button id="btn-logs" class="mini-btn" type="button">[TAB] ARCHIVE</button>
+          <button id="btn-pause" class="mini-btn" type="button">[ESC] MENU</button>
+        </div>
+      </div>
+
+      <div class="weapon-panel">
+        <div class="weapon-name">FRANCHI SPAS-12 // 12-GA</div>
+        <div class="ammo-readout">
+          <span id="ammo-loaded">4</span>
+          <span class="ammo-sep">/</span>
+          <span id="ammo-reserve">2</span>
+          <span class="ammo-unit">SHELLS</span>
+        </div>
+        <div class="controls-mini">
+          [LMB] FIRE · [R] RELOAD · [F] LIGHT · [V] IR · [E] USE · [C] CROUCH
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile / Touch Dual Controls (auto-shown on touch devices or toggled) -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div id="joy-zone" class="joy-zone">
+        <div class="joy-base">
+          <div id="joy-knob" class="joy-knob"></div>
+        </div>
+      </div>
+      <div class="touch-actions">
+        <button id="t-fire" class="t-btn fire" type="button">FIRE</button>
+        <button id="t-use" class="t-btn use" type="button">USE</button>
+        <button id="t-light" class="t-btn" type="button">LIGHT</button>
+        <button id="t-ir" class="t-btn" type="button">IR</button>
+        <button id="t-reload" class="t-btn" type="button">RLD</button>
+        <button id="t-sprint" class="t-btn" type="button">RUN</button>
+        <button id="t-crouch" class="t-btn wide-t" type="button">CROUCH</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TITLE SCREEN: VHS CASSETTE INSERT -->
+  <div id="title-screen" class="overlay">
+    <div class="vhs-card">
+      <div class="tape-header">
+        <span>INGEN BIOTECHNOLOGIES // CLASSIFIED ARCHIVE</span>
+        <span class="blink-red">● TAPE #04-A</span>
+      </div>
+      <h1 class="game-title">MULDOON'S LOG</h1>
+      <div class="game-subtitle">VOLUME ONE — ISLA NUBLAR, SEPTEMBER 1991</div>
+      <p class="game-desc">
+        Found-footage 3D survival horror inspired by <em>Muldoon's Log: Volume One</em>.
+        A tropical squall knocked out Sector 4's electric fence relays. Enter the dark Raptor Quarantine Compound,
+        reboot <strong>3 Perimeter Junctions</strong>, recover missing <strong>VHS Field Logs</strong>,
+        and survive <strong>The Big One's</strong> pack with your SPAS-12 and camcorder.
+      </p>
+
+      <div class="difficulty-row">
+        <label>THREAT PROFILE:</label>
+        <div class="diff-btns">
+          <button class="diff-btn" data-diff="story" type="button">WARDEN (NORMAL-)</button>
+          <button class="diff-btn active" data-diff="standard" type="button">INGEN STANDARD</button>
+          <button class="diff-btn" data-diff="nightmare" type="button">THE BIG ONE (HARD)</button>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <div><strong>WASD / Stick</strong> Move</div>
+        <div><strong>Mouse / Drag</strong> Look</div>
+        <div><strong>Left Click</strong> Fire SPAS-12</div>
+        <div><strong>R</strong> Reload Shell</div>
+        <div><strong>E (Hold)</strong> Reboot / Pick Up</div>
+        <div><strong>F</strong> Flashlight</div>
+        <div><strong>V</strong> IR Night Vision</div>
+        <div><strong>Shift / C</strong> Sprint / Crouch</div>
+      </div>
+
+      <button id="btn-start" class="primary-btn" type="button">► INSERT TAPE &amp; PLAY</button>
+      <div class="small-note">HEADPHONES RECOMMENDED · PROCEDURAL 3D WEB AUDIO &amp; VHS SHADER</div>
+    </div>
+  </div>
+
+  <!-- VHS LOG ARCHIVE READER MODAL -->
+  <div id="logs-modal" class="overlay hidden">
+    <div class="vhs-card modal-card">
+      <div class="tape-header">
+        <span>INGEN FIELD LOG TRANSCRIPTS // VOL. 1</span>
+        <button id="btn-close-logs" class="mini-btn" type="button">CLOSE [TAB]</button>
+      </div>
+      <div id="logs-list" class="logs-list"></div>
+    </div>
+  </div>
+
+  <!-- PAUSE MENU -->
+  <div id="pause-screen" class="overlay hidden">
+    <div class="vhs-card small-card">
+      <div class="tape-header">
+        <span>❚❚ TAPE PAUSED</span>
+        <span>SEP 14 1991</span>
+      </div>
+      <h2>PLAYBACK PAUSED</h2>
+      <div class="setting-row">
+        <label for="sens-slider">LOOK SENSITIVITY</label>
+        <input id="sens-slider" type="range" min="0.4" max="2.5" step="0.1" value="1.0" />
+      </div>
+      <div class="setting-row">
+        <label for="vol-slider">AUDIO VOLUME</label>
+        <input id="vol-slider" type="range" min="0" max="1" step="0.05" value="0.8" />
+      </div>
+      <div class="setting-row">
+        <label>TOUCH CONTROLS</label>
+        <button id="btn-toggle-touch" class="mini-btn" type="button">AUTO</button>
+      </div>
+      <div class="btn-stack">
+        <button id="btn-resume" class="primary-btn" type="button">► RESUME TAPE</button>
+        <button id="btn-restart-pause" class="secondary-btn" type="button">↺ REWIND &amp; RESTART</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEATH / SIGNAL LOST SCREEN -->
+  <div id="death-screen" class="overlay hidden">
+    <div class="vhs-card small-card danger-card">
+      <div class="tape-header">
+        <span class="blink-red">✖ SIGNAL LOST // TAPE DAMAGED</span>
+        <span>CAM #07</span>
+      </div>
+      <h2 id="death-title">CLEVER GIRL...</h2>
+      <p id="death-desc" class="game-desc">
+        Camera #07 was recovered six meters from the raptor paddock wire. The footage cuts abruptly after a flanking ambush.
+      </p>
+      <div id="death-stats" class="stats-box"></div>
+      <button id="btn-retry" class="primary-btn" type="button">↺ REWIND TAPE &amp; TRY AGAIN</button>
+    </div>
+  </div>
+
+  <!-- VICTORY / EXTRACTION SCREEN -->
+  <div id="victory-screen" class="overlay hidden">
+    <div class="vhs-card small-card success-card">
+      <div class="tape-header">
+        <span>✓ PERIMETER GRID RESTORED — 10,000 VOLTS</span>
+        <span>END OF LOG</span>
+      </div>
+      <h2>SECTOR 4 LOCKED DOWN</h2>
+      <p class="game-desc">
+        The 10,000-volt quarantine wire roars back to life, forcing The Big One's pack back into the jungle fog.
+        Muldoon stops the camcorder — but on the thermal display, four heat signatures are already testing the fence again.
+      </p>
+      <div id="victory-stats" class="stats-box"></div>
+      <button id="btn-play-again" class="primary-btn" type="button">► PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
