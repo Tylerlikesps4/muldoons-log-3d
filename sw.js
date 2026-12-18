@@ -1,5 +1,5 @@
 // Offline Service Worker for MULDOON'S LOG: Volume One PWA
-const CACHE_NAME = 'muldoons-log-v2';
+const CACHE_NAME = 'muldoons-log-v3';
 const ASSETS = [
   './',
   './index.html',

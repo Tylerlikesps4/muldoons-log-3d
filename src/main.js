@@ -78,8 +78,8 @@ class MuldoonsLogGame {
     this.radioQueue = [];
     this.radioTimer = 0;
 
-    this._resetPlayerState();
     this._bindUI();
+    this._resetPlayerState();
     this._bindInputs();
     this._renderPreviewFrame();
 
@@ -545,6 +545,7 @@ class MuldoonsLogGame {
   }
 
   _updateRadioUI(msg) {
+    if (!this.el || !this.el.radioBox) return;
     if (!msg) {
       this.el.radioBox.classList.add('hidden');
       return;
