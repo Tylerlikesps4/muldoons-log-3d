@@ -1,5 +1,5 @@
 // Isla Nublar Sector 4 — 3D Jungle Compound, Landmarks, Weather & Interactables
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 import { VHS_LOGS } from './lore.js';
 
 export function getTerrainHeight(x, z) {

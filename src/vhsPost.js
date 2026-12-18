@@ -1,5 +1,5 @@
 // Custom WebGL VHS Analog Horror & IR Night-Vision Post-Processing Pass
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 
 const VHS_VERTEX = /* glsl */ `
   varying vec2 vUv;

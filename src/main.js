@@ -1,5 +1,5 @@
 // MULDOON'S LOG: VOLUME ONE — Main 3D VHS Survival Horror Engine
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 import { SoundEngine } from './audio.js';
 import { VHSPostProcessor } from './vhsPost.js';
 import { IslaNublarWorld, getTerrainHeight } from './world.js';
@@ -54,7 +54,13 @@ class MuldoonsLogGame {
     this.difficulty = 'standard';
     this.lookSensitivity = 1.0;
     this.touchOverride = 'auto'; // auto | on | off
-    this.isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    this.isTouchDevice =
+      Boolean(window.AndroidBridge) ||
+      'ontouchstart' in window ||
+      navigator.maxTouchPoints > 0 ||
+      Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    this.mouseDragging = false;
+    this.lastMouse = { x: 0, y: 0 };
 
     this.clock = new THREE.Clock();
     this.elapsed = 0;
@@ -242,10 +248,13 @@ class MuldoonsLogGame {
       this.keys[e.code] = false;
     });
 
-    // Mouse Pointer Lock Look & Fire
+    // Mouse Pointer Lock Look & Fire (with smooth drag-to-look fallback if pointer lock is blocked)
     this.canvas.addEventListener('click', () => {
       if (this.mode === 'playing' && !this.isTouchDevice && document.pointerLockElement !== this.canvas) {
-        this.canvas.requestPointerLock?.();
+        try {
+          const p = this.canvas.requestPointerLock?.();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (_) {}
       }
     });
 
@@ -255,6 +264,11 @@ class MuldoonsLogGame {
         const dx = e.movementX || 0;
         const dy = e.movementY || 0;
         this._applyLook(dx, dy);
+      } else if (this.mouseDragging) {
+        const dx = e.clientX - this.lastMouse.x;
+        const dy = e.clientY - this.lastMouse.y;
+        this.lastMouse = { x: e.clientX, y: e.clientY };
+        this._applyLook(dx * 1.4, dy * 1.4);
       }
     });
 
@@ -262,12 +276,22 @@ class MuldoonsLogGame {
       if (this.mode !== 'playing') return;
       if (e.button === 0 && document.pointerLockElement === this.canvas) {
         this._fireShotgun();
+      } else if (e.target === this.canvas && e.button === 0) {
+        this.mouseDragging = true;
+        this.lastMouse = { x: e.clientX, y: e.clientY };
+      } else if (e.target === this.canvas && e.button === 2) {
+        this._fireShotgun();
       }
     });
 
+    window.addEventListener('mouseup', () => {
+      this.mouseDragging = false;
+    });
+
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
     document.addEventListener('pointerlockchange', () => {
       if (document.pointerLockElement !== this.canvas && this.mode === 'playing' && !this.isTouchDevice) {
-        // Keep playing or pause cleanly on ESC unlock
         this.pauseGame();
       }
     });
@@ -304,28 +328,30 @@ class MuldoonsLogGame {
     this.el.joyZone.addEventListener('touchend', resetJoy);
     this.el.joyZone.addEventListener('touchcancel', resetJoy);
 
-    // Touch Drag-to-Look on canvas
+    // Touch Drag-to-Look on canvas (only start looking from touches directly on the canvas)
     this.canvas.addEventListener('touchstart', (e) => {
       if (this.mode !== 'playing') return;
+      e.preventDefault();
       for (const t of e.changedTouches) {
         if (this.lookTouchId === null) {
           this.lookTouchId = t.identifier;
           this.lastTouchLook = { x: t.clientX, y: t.clientY };
         }
       }
-    });
+    }, { passive: false });
 
     this.canvas.addEventListener('touchmove', (e) => {
       if (this.mode !== 'playing') return;
+      e.preventDefault();
       for (const t of e.changedTouches) {
         if (t.identifier === this.lookTouchId) {
-          const dx = (t.clientX - this.lastTouchLook.x) * 1.9;
-          const dy = (t.clientY - this.lastTouchLook.y) * 1.9;
+          const dx = (t.clientX - this.lastTouchLook.x) * 2.1;
+          const dy = (t.clientY - this.lastTouchLook.y) * 2.1;
           this.lastTouchLook = { x: t.clientX, y: t.clientY };
           this._applyLook(dx, dy);
         }
       }
-    });
+    }, { passive: false });
 
     const endLook = (e) => {
       for (const t of e.changedTouches) {
@@ -1134,7 +1160,16 @@ class MuldoonsLogGame {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  new MuldoonsLogGame();
+  try {
+    new MuldoonsLogGame();
+  } catch (err) {
+    console.error('MuldoonsLog boot error:', err);
+    const box = document.createElement('div');
+    box.style.cssText =
+      'position:fixed;inset:0;z-index:999;background:#090d0a;color:#ff6b5c;font-family:monospace;padding:24px;overflow:auto;';
+    box.innerHTML = `<h2>INGEN CAM #07 — GRAPHICS/BOOT ERROR</h2><pre>${String(err && err.stack ? err.stack : err)}</pre>`;
+    document.body.appendChild(box);
+  }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.AndroidBridge) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }

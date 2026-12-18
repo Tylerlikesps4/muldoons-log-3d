@@ -1,5 +1,5 @@
 // Robert Muldoon's Iconic Franchi SPAS-12 First-Person 3D Viewmodel
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 
 export class SPAS12Viewmodel {
   constructor(camera) {

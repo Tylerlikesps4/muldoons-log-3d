@@ -1,5 +1,5 @@
 // Articulated 3D Velociraptors ("The Big One" + Pack Hunters) & Coordinated Stalking AI
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
 import { getTerrainHeight } from './world.js';
 
 function createRaptorMesh(isAlpha = false) {

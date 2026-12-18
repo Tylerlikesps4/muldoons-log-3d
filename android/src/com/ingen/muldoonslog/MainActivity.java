@@ -4,21 +4,31 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
 public class MainActivity extends Activity {
+    private static final String ASSET_HOST = "appassets.androidplatform.net";
     private WebView webView;
-    private LocalAssetServer assetServer;
 
     public class AndroidBridge {
         @JavascriptInterface
@@ -26,10 +36,11 @@ public class MainActivity extends Activity {
             try {
                 Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
                 if (v == null || !v.hasVibrator()) return;
+                int dur = Math.max(10, Math.min(500, ms));
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    v.vibrate(VibrationEffect.createOneShot(Math.max(10, Math.min(500, ms)), VibrationEffect.DEFAULT_AMPLITUDE));
+                    v.vibrate(VibrationEffect.createOneShot(dur, VibrationEffect.DEFAULT_AMPLITUDE));
                 } else {
-                    v.vibrate(Math.max(10, Math.min(500, ms)));
+                    v.vibrate(dur);
                 }
             } catch (Throwable ignored) {}
         }
@@ -62,24 +73,60 @@ public class MainActivity extends Activity {
         ws.setBuiltInZoomControls(false);
         ws.setDisplayZoomControls(false);
 
-        webView.setWebChromeClient(new WebChromeClient());
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage cm) {
+                return true;
+            }
+        });
+
+        // Serve bundled assets/www/ over secure HTTPS origin without any socket/cleartext traffic
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri != null && ASSET_HOST.equalsIgnoreCase(uri.getHost())) {
+                    String path = uri.getPath();
+                    if (path == null || path.isEmpty() || "/".equals(path)) {
+                        path = "/index.html";
+                    }
+                    if (path.contains("..")) {
+                        return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", null,
+                            new ByteArrayInputStream("Forbidden".getBytes(StandardCharsets.UTF_8)));
+                    }
+                    String assetPath = "www" + path;
+                    try {
+                        InputStream stream = getAssets().open(assetPath);
+                        Map<String, String> headers = new HashMap<>();
+                        headers.put("Access-Control-Allow-Origin", "*");
+                        headers.put("Cache-Control", "no-store");
+                        String mime = mimeFor(path);
+                        String encoding = mime.startsWith("image/") ? null : "UTF-8";
+                        return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
+                    } catch (Exception e) {
+                        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null,
+                            new ByteArrayInputStream(("Not Found: " + assetPath).getBytes(StandardCharsets.UTF_8)));
+                    }
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+        });
+
         webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
-
         setContentView(webView);
+        webView.loadUrl("https://" + ASSET_HOST + "/index.html");
+    }
 
-        try {
-            assetServer = new LocalAssetServer(getAssets());
-            int port = assetServer.start();
-            webView.loadUrl("http://127.0.0.1:" + port + "/index.html");
-        } catch (Exception e) {
-            webView.loadData(
-                "<html><body style='background:#040605;color:#ff4433;font-family:monospace;padding:24px'>" +
-                "<h2>INGEN ARCHIVE BOOT ERROR</h2><p>" + e.getMessage() + "</p></body></html>",
-                "text/html",
-                "utf-8"
-            );
-        }
+    private String mimeFor(String path) {
+        String p = path.toLowerCase();
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".js") || p.endsWith(".mjs")) return "application/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".json")) return "application/json";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+        return "application/octet-stream";
     }
 
     private void enableImmersiveMode() {
@@ -131,7 +178,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (assetServer != null) assetServer.stop();
         if (webView != null) webView.destroy();
         super.onDestroy();
     }
